@@ -277,7 +277,7 @@ details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;backgr
 
 <section class="panel" id="p-prof">
   <div class="hrow" style="margin-bottom:12px"><h2 style="margin:0">ประวัติพนักงาน</h2>
-    <div class="row"><div><label for="pfYear">ปีของยอดสะสม</label><select id="pfYear"></select></div><button class="pri" id="pfAllV" style="align-self:flex-end"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>ดู / พิมพ์ทะเบียนประวัติทั้งหมด</button><button id="pfAllX" style="align-self:flex-end"><svg class="ic" aria-hidden="true"><use href="#i-excel"/></svg>Excel</button></div></div>
+    <div class="row"><div><label for="pfYear">ปีของยอดสะสม</label><select id="pfYear"></select></div><button id="pfPvdAll" style="align-self:flex-end"><svg class="ic" aria-hidden="true"><use href="#i-piggy"/></svg>สมาชิกกองทุนสำรองฯ</button><button class="pri" id="pfAllV" style="align-self:flex-end"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>ดู / พิมพ์ทะเบียนประวัติทั้งหมด</button><button id="pfAllX" style="align-self:flex-end"><svg class="ic" aria-hidden="true"><use href="#i-excel"/></svg>Excel</button></div></div>
   <div class="pfwrap">
     <aside class="card pfside"><input id="pfQ" placeholder="ค้นหา รหัส/ชื่อ/เลขบัตร" aria-label="ค้นหาพนักงาน" style="width:100%"><div class="row" style="margin:8px 0"><select id="pfFilter" aria-label="สถานะ" style="flex:1"><option value="all">ทั้งหมด</option><option value="a">ทำงานอยู่</option><option value="l">ลาออกแล้ว</option></select><span class="note" id="pfCount"></span></div><div id="pfList" class="pflist"></div></aside>
     <div id="pfMain"></div>
@@ -571,8 +571,8 @@ function calcEmployee(e,mo,ctx){
   const daily=String(e.ptype||'').includes('วัน');
   const from=s&&s>=mS?+s.slice(8):1,to=en&&en<=mE?+en.slice(8):D;
   const cal=Math.max(0,to-from+1),full=from===1&&to===D;
-  const prorate=daily||full?1:(r.prorate==='30'?Math.min(30,cal)/30:cal/D);
-  const sal=num(e.salary);mo=mo||{};
+  mo=mo||{};const prorate=daily||full||mo.noProrate?1:(r.prorate==='30'?Math.min(30,cal)/30:cal/D);
+  const sal=num(e.salary);
   const workDays=num(mo.workDays);
   if(daily&&!workDays)warn.push('พนักงานรายวันไม่มีจำนวนวันทำงาน');
   const base=daily?R2(sal*workDays):R2(sal*prorate);
@@ -722,7 +722,7 @@ function ssoText(rows,S,y,m,payDate){
 
 /* ===== นำเข้าไฟล์เงินเดือนรูปแบบเดิมของบริษัท (รายละเอียดประกอบการจ่ายเงินเดือน) และไฟล์สมาชิกกองทุนสำรองฯ ===== */
 const NMAP={'รหัส':'code','รายชื่อพนักงาน':'name','เลขบัตรประชาชน':'pid','ที่อยู่':'address','วันเริ่มงาน':'start','แผนก':'dept','ตำแหน่ง':'position','ธนาคาร':'bank','เลขที่บัญชี':'acct',
- 'วันทำงานจริง':'actual','ฐานเงินเดือน':'salary','รวมรายได้ O.T.':'ot','BONUS':'bonus','โบนัส':'bonus','เบี้ยขยัน':'diligence','ค่าเดินทาง/ค่าน้ำมัน':'travel','ค่าครองชีพ':'colAllow',
+ 'วันทำงานจริง':'actual','ฐานเงินเดือน':'salary','รวมรายได้ O.T.':'ot','BONUS':'bonus','โบนัส':'bonus','เบี้ยขยัน':'diligence','ค่าเดินทาง/ค่าน้ำมัน':'travel','ค่าเดินทาง':'travel','ค่าน้ำมัน':'travel','ค่าครองชีพ':'colAllow',
  'ค่าวิชาชีพ':'profAllow','ค่าวิชาช':'profAllow','เบี้ยเลี้ยง':'perDiem','หัก กยศ':'slf','หัก กยศ.':'slf','หัก กยส.':'slf','เลขประจำตัวประชาชน':'pid','ค่าที่พัก':'housing','ค่าโทรศัพท์':'phone','ค่าตำแหน่ง':'posAllow','รายได้อื่นๆ':'otherInc','คอมฯ':'commission',
  'ลางาน(หัก)':'leave','ขาดงาน':'absent','หักนำส่งกรมบังคับคดี':'garn','หักนำส่ง กยส.':'slf','หักนำส่ง กยศ.':'slf','หักอื่นๆ':'otherDed','PVD':'pvd','ประกันสังคม':'sso','ภาษี':'tax','ได้ทั้งหมด':'gross','หักทั้งหมด':'ded','รายได้สุทธิ์':'net','รายได้สุทธิ':'net'};
 const N_INC=['salary','ot','bonus','diligence','perDiem','travel','colAllow','profAllow','housing','phone','posAllow','otherInc','commission'];
@@ -754,8 +754,9 @@ function parseNative(aoa,fileName,sheetName){
     if(bn>=body.length*0.5){cols.pid=best;const a=best+1;if(cols.address==null&&!sv(r3[a])&&!sv(r4[a])&&body.filter(v=>/(ม\.|ต\.|อ\.|จ\.|ถ\.|ซ\.|แขวง|เขต)/.test(sv(v[a]))).length>=body.length*0.5)cols.address=a}}
   const nx=cols.name+1;const split=nx!==cols.pid&&nx!==cols.address&&!sv(r3[nx])&&!sv(r4[nx])&&body.filter(v=>sv(v[nx])).length>=body.length*0.5&&body.every(v=>typeof v[nx]!=='number');
   const company=sv((aoa[0]||[]).find(c=>sv(c)));const {y,m}=detectPeriod(fileName,sheetName,aoa);
-  const rows=[],skipped=[];const hasPid=cols.pid!=null;
+  const rows=[],skipped=[];const hasPid=cols.pid!=null;let extraTable=0;
   for(let i=hi+2;i<aoa.length;i++){const v=aoa[i]||[];const g=k=>cols[k]!=null?v[cols[k]]:'';
+    if(rows.length&&sv(v[cols.code])===sv(r3[cols.code])&&sv(v[cols.name])===sv(r3[cols.name])){extraTable=i;break} // ตารางที่สองในชีตเดียวกัน (เช่น ตารางเทียบ/ฉบับเก่า) — ไม่นำเข้า
     let pid=hasPid?sv(g('pid')).split('.')[0].replace(/\D/g,''):'';const nm=(sv(g('name'))+(split?' '+sv(v[nx]):'')).replace(/\s+/g,' ').trim();
     if(!sv(g('code'))||!nm)continue;if(hasPid&&pid.length<10)continue;
     const c=g('code');const r={code:typeof c==='number'?String(Math.round(c)).padStart(5,'0'):sv(c),codeNum:typeof c==='number',pid,
@@ -765,7 +766,7 @@ function parseNative(aoa,fileName,sheetName){
     if(!hasPid)r.pid=noPidKey(nm);
     if(!r.gross&&!r.net&&!r.salary&&N_DED.every(k=>!r[k])){skipped.push(r);continue}
     rows.push(r)}
-  return {company,y,m,rows,skipped,noPid:!hasPid,hasPvd:cols.pvd!=null,hasSso:cols.sso!=null};
+  return {company,y,m,rows,skipped,extraTable,noPid:!hasPid,hasPvd:cols.pvd!=null,hasSso:cols.sso!=null};
 }
 function parseIdList(aoa){
   const PID=/เลข.*ประชาชน|เลขประจำตัวผู้เสียภาษี|Personal Identification|Citizen\s*ID|ID\s*Card|National\s*ID|Tax\s*ID/i;
@@ -878,7 +879,7 @@ function buildNative(months,members,S){
         startDate:parseDate(r.start),endDate:left?`${ly}-${pad2(lm)}-${pad2(dim(ly,lm))}`:'',bank:/กสิกร|KBANK/i.test(r.bank)?'KBANK':r.bank,acct:fixAcct(/กสิกร|KBANK/i.test(r.bank)?'KBANK':r.bank,r.acct),
         email:mem.email||'',mobile:fixMobile(mem.mobile||''),sso:r.sso||r.salary?'Y':'N',pvdEmp:pvdPct,pvdEr:pvdErPct,ewf:'',posAllow:r.posAllow,colAllow:r.colAllow,fixedDed:'',taxFixed:'',slf:''};
       if(r.garn){Object.assign(e,{gOrder:'(ระบุเลขที่คดีตามหมายอายัด)',gOffice:'กรมบังคับคดี',gType:'ส่วนเกิน',gProtect:20000,gOtherPct:nonSal?Math.round(r.garn/nonSal*100):''});}
-      const mo={code,otAmt:r.ot,bonus:r.bonus,diligence:r.diligence,perDiem:r.perDiem||0,travel:r.travel,profAllow:r.profAllow,housing:r.housing,phone:r.phone,otherInc:r.otherInc,commission,severance:r.severance,
+      const mo={code,noProrate:1,otAmt:r.ot,bonus:r.bonus,diligence:r.diligence,perDiem:r.perDiem||0,travel:r.travel,profAllow:r.profAllow,housing:r.housing,phone:r.phone,otherInc:r.otherInc,commission,severance:r.severance,
         otherDedM:R2(r.leave+r.absent+r.otherDed),taxM:r.tax,taxM0:r.tax,ssoM:r.sso,ssoM0:r.sso,...(M.hasPvd?{pvdM:r.pvd,pvdM0:r.pvd}:{}),slfM:r.slf,note:r.leave?`หักลางาน ${fmn(r.leave)}`:''};
       if(isLast&&!left){emps.push(e);mons.push(mo);continue}
       const ee={...e,posAllow:r.posAllow,colAllow:r.colAllow,startDate:e.startDate&&e.startDate>`${P}-01`?`${P}-01`:e.startDate,endDate:'',ewf:'N'};
@@ -1058,7 +1059,8 @@ function normBranches(){let n=0;const f=r=>{if(!r)return;if(r.branch){const c=ca
   st.emps.forEach(f);Object.values(st.hist||{}).forEach(H=>H.rows.forEach(f));Object.values(calcs).forEach(C=>C&&C.rows&&C.rows.forEach(f));return n}const brName=b=>b?(BR_CODE[b]?BR_CODE[b]+' – '+b:b):'ทุกสาขา';
 const brF=rows=>BR?(rows||[]).filter(r=>brOf(r)===BR):(rows||[]);const CR=()=>brF(cur?cur.rows:[]);
 function branchList(){const s=new Set();const add=r=>{const b=brOf(r);if(b)s.add(b)};st.emps.forEach(add);Object.values(st.hist||{}).forEach(H=>H.rows.forEach(add));return [...s].sort((a,b)=>(a==='สำนักงานใหญ่'?-1:b==='สำนักงานใหญ่'?1:a.localeCompare(b)))}
-const coHead=(title,sub)=>[[st.S.co.name||'(ชื่อบริษัท)'],[title+(BR?' — '+brName(BR):'')],[sub||''],[]];
+const brLabel=b=>b?(BR_CODE[b]?`${b} (${BR_CODE[b]})`:b):'';
+const coHead=(title,sub)=>[[(st.S.co.name||'(ชื่อบริษัท)')+(BR?`  ·  สาขา: ${brLabel(BR)}`:'')],[title+(BR?` — เฉพาะ${brLabel(BR)}`:'')],[(sub||'')+(BR?`  ·  รายงานแยกสาขา: ${brLabel(BR)} (ไม่รวมสาขาอื่น)`:'')],[]];
 
 /* ---------- UI: period ---------- */
 function initPeriod(){
@@ -1123,7 +1125,7 @@ function fillDetail(got){const k=s=>String(s||'').toUpperCase().replace(/^(MR|MR
     const h=M[k(r.enName)];if(h){r.pid=h.pid;r.code=r.code||h.code;r.name=h.name;return}
     r.pid=noPidKey(r.enName);if(!r.code){const kk=k(r.enName);r.code=newC[kk]=newC[kk]||String(++maxN).padStart(w,'0')}}));
   got.forEach(n=>{n.rows.forEach(r=>{if(!r.code)r.code=String(++maxN).padStart(w,'0')});n.noPid=n.rows.some(r=>String(r.pid).startsWith('N-'))})}
-let dupSheets=[],otherCoSheets=[];
+let dupSheets=[],otherCoSheets=[],dupCodeNotes=[],extraTables=[];
 async function importFiles(files,opt){
   files=[...files];if(!files.length)return;opt=opt||{};
   const jsonF=files.find(f=>/\.json$/i.test(f.name));
@@ -1136,7 +1138,7 @@ async function importFiles(files,opt){
     let used=false;const got=[];let coName='';
     for(const sn of wb.SheetNames){const aoa=aoaOf(wb.Sheets[sn]);if(!coName){const t=sv((aoa[0]||[]).find(c=>sv(c)));if(/บริษัท|CO\.,?\s*LTD|COMPANY|LIMITED|จำกัด/i.test(t))coName=t}
       const nat=parseNative(aoa,f.name,sn)||parseDetailSal(aoa,sn);
-      if(nat&&nat.rows.length){used=true;if(/\(ACC\)|\(TP\)|COPY|สำเนา/i.test(sn)&&got.length)continue;got.push({...nat,sheet:sn,ord:got.length});continue}
+      if(nat&&nat.rows.length){used=true;if(/\(ACC\)|\(TP\)|COPY|สำเนา/i.test(sn)&&got.length)continue;if(nat.extraTable)extraTables.push([sn,nat.extraTable]);got.push({...nat,sheet:sn,ord:got.length});continue}
       if(got.length)continue;
       const mem=parseTiscoMembers(aoa)||(nativeHeaderRow(aoa)<0?parseIdList(aoa):null);if(mem&&Object.keys(mem).length){members={...(members||{}),...mem};used=true;break}
       if(aoa.some(r=>r.map(x=>String(x).trim()).includes('รหัสพนักงาน'))){tpl={f,wb};used=true;break}
@@ -1156,6 +1158,15 @@ async function importFiles(files,opt){
   if(native.length&&st.excluded&&st.excluded.length){const X=new Set(st.excluded);let n=0;native.forEach(N=>{const b=N.rows.length;N.rows=N.rows.filter(r=>!X.has(String(r.pid))&&!X.has(noPidKey(r.enName||r.name)));n+=b-N.rows.length});if(n)toast(`ข้ามพนักงานที่เคยลบไว้ ${n} แถว`)}
   if(native.length&&st.pidMap)native.forEach(n=>n.rows.forEach(r=>{const k=String(r.pid).startsWith('N-')?r.pid:null;if(k&&st.pidMap[k])r.pid=st.pidMap[k]}));
   const autoLinks=[];
+  /* รหัสพนักงานซ้ำกันคนละคน (คนละเลขบัตร) ในงวดเดียวกัน → คนที่มีประวัติรหัสนั้น/เริ่มงานก่อนใช้รหัสเดิม อีกคนได้รหัสใหม่ (จำไว้ใช้ทุกงวด) */
+  if(native.length){st.dupCode=st.dupCode||{};const histCode={};for(const H of Object.values(st.hist||{}))H.rows.forEach(r=>{histCode[r.pid]=r.code});st.emps.forEach(e=>{histCode[e.pid]=e.code});
+    const allCodes=new Set([...Object.values(histCode),...native.flatMap(N=>N.rows.map(r=>r.code))]);
+    const nextCode=c=>{const m=String(c).match(/^(.*?)(\d+)$/);if(!m)return c+'-2';let n=Math.max(...[...allCodes].map(x=>String(x).match(/^(.*?)(\d+)$/)).filter(x=>x&&x[1]===m[1]&&x[2].length===m[2].length).map(x=>+x[2]));let x;do{n++;x=m[1]+String(n).padStart(m[2].length,'0')}while(allCodes.has(x));allCodes.add(x);return x};
+    for(const N of native){const by={};N.rows.forEach(r=>(by[r.code]=by[r.code]||[]).push(r));
+      for(const [c,L] of Object.entries(by)){const ps=[...new Set(L.map(r=>r.pid))];if(ps.length<2)continue;
+        const st0=r=>parseDate(r.start)||'9999';ps.sort((a,b)=>{const ra=L.find(r=>r.pid===a),rb=L.find(r=>r.pid===b);return ((histCode[b]===c)-(histCode[a]===c))||st0(ra).localeCompare(st0(rb))});
+        ps.slice(1).forEach(pid=>{const nc=st.dupCode[pid]&&st.dupCode[pid]!==c?st.dupCode[pid]:(histCode[pid]&&histCode[pid]!==c?histCode[pid]:nextCode(c));st.dupCode[pid]=nc;const r0=L.find(r=>r.pid===pid);
+          L.filter(r=>r.pid===pid).forEach(r=>r.code=nc);dupCodeNotes.push([c,`${TH_MS[N.m-1]} ${N.y+543}: รหัส ${c} ในไฟล์ซ้ำกัน ${ps.length} คน — “${r0.name}” ใช้รหัส ${nc} แทน (แก้รหัสในไฟล์ Excel ให้ถูกได้)`])})}}}
   if(native.length){const sc=st.srcCode=st.srcCode||{};const K=knownPids();st.pidMap=st.pidMap||{};
     for(const N of [...native].sort((a,b)=>a.y*100+a.m-(b.y*100+b.m))){const present=new Set(N.rows.map(r=>r.pid));
       N.rows.forEach(r=>{if(!/^N-/.test(r.pid)||K.has(r.pid))return;const c=Object.keys(sc).filter(p=>sc[p]===r.code&&/^N-/.test(p)&&!present.has(p));
@@ -1190,6 +1201,7 @@ async function importFiles(files,opt){
   if(native.length){
     const seen={};const ms=[];native.forEach(n=>{const k=n.y*100+n.m;if(seen[k])errs.push(`${n.file}: งวด ${TH_MS[n.m-1]} ${n.y+543} ซ้ำกับ ${seen[k]} — ใช้ไฟล์แรก`);else{seen[k]=n.file;ms.push(n)}});
     const years=[...new Set(ms.map(n=>n.y))].sort((a,b)=>a-b);const ip0=inPeriod();let becameCur=null,findings=[],ssoSO=false;
+    findings.push(...dupCodeNotes.map(([c,t])=>['รหัสพนักงานซ้ำ',c,t]));dupCodeNotes=[];findings.push(...extraTables.map(([s,i])=>['ตารางที่สองในชีต',s,`พบตารางอีกชุดตั้งแต่แถว ${i+1} (เช่น ตารางเทียบ/ฉบับเก่า) — ไม่นำเข้า ใช้เฉพาะตารางแรก`]));extraTables=[];
     findings.push(...otherCoSheets.map(([L,a,b])=>['ชีตของบริษัทอื่นในไฟล์',`${L.length} ชีต`,`${L.join(', ')} เป็นข้อมูลของ “${a}” ไม่ใช่ “${b}” — ไม่นำเข้า`]));otherCoSheets=[];
     findings.push(...dupSheets.map(([a,b])=>['ชีตซ้ำเดือนเดียวกัน',a,`ไม่นำเข้า — ใช้ชีต “${b}” ของเดือนเดียวกันแทน (ข้อมูลครบกว่า/รวมโบนัสแล้ว)`]));dupSheets=[];
     findings.push(...autoLinks.map(a=>['เปลี่ยนชื่อ',a[0],a[1]]));findings.push(...nameDiffs.map(([a,b])=>['ชื่อไม่ตรงกับไฟล์กองทุนฯ',a,`ในไฟล์กองทุนสำรองฯ สะกดว่า “${b}” — จับคู่เป็นคนเดียวกันแล้ว (ถ้าเปลี่ยนชื่อจริง แก้ได้ที่ประวัติพนักงาน > แก้ไขประวัติ)`]));nameDiffs=[];
@@ -1253,13 +1265,27 @@ function renderImport(x){
   if((st.excluded||[]).length){$('#impResult').insertAdjacentHTML('beforeend',`<p class="note" style="margin-top:10px">มีพนักงาน ${st.excluded.length} คนที่ลบออกและตั้งไว้ไม่ให้นำเข้าอีก <button class="ghost sm" id="exClr">ยกเลิก (นำเข้าได้ตามปกติ)</button></p>`);
     $('#exClr').addEventListener('click',()=>{st.excluded=[];save();renderImport();toast('ล้างรายการแล้ว — นำเข้าไฟล์อีกครั้งเพื่อดึงข้อมูลกลับมา')})}
 }
-let lastPidFix=0;let addrWarn=[];
+let lastPidFix=0;
+/* สมาชิกกองทุนสำรองเลี้ยงชีพรายคน (ตั้งในประวัติพนักงาน) — ใช้แทนค่าจากไฟล์ทุกครั้งที่นำเข้า/คำนวณ */
+function applyPvdOpt(){const P=st.prof||{};st.emps.forEach(e=>{const o=(P[e.pid]||{}).pvdOpt;if(!o||!o.mem)return;
+  if(o.mem==='N'){e.pvdEmp=0;e.pvdEr=0}else{const a=num(o.emp),b=num(o.er);if(a)e.pvdEmp=a;if(b)e.pvdEr=b;else if(a)e.pvdEr=a;if(!num(e.pvdEmp)){e.pvdEmp=num(e.pvdEr)||0}}})}
+const pvdMemOf=(pid,src)=>{const o=((st.prof||{})[pid]||{}).pvdOpt;return o&&o.mem?o.mem:(num(src&&src.pvdEmp)>0||num(src&&src.pvd)>0?'Y':'N')};
+function pvdBulk(){const D=directory().filter(x=>x.e).sort((a,b)=>String(a.code).localeCompare(String(b.code)));if(!D.length){toast('ยังไม่มีพนักงานในงวดปัจจุบัน');return}
+  openModal('สมาชิกกองทุนสำรองเลี้ยงชีพ (ทั้งบริษัท)',`<p class="note">ติ๊กเฉพาะคนที่เป็นสมาชิก และใส่อัตราเงินสะสม/สมทบ (%) · คนที่ไม่ติ๊ก = ไม่เป็นสมาชิก (ไม่หักกองทุน และต้องจ่าย กสล. ตั้งแต่ 1 ม.ค. 2570) · ถ้าไฟล์ Excel ที่นำเข้ามียอดหักกองทุนอยู่แล้ว โปรแกรมใช้ยอดตามไฟล์</p>
+   <form id="pvF"><div class="tbl-wrap" style="max-height:420px;overflow:auto"><table><thead><tr><th>สมาชิก</th><th>รหัส</th><th>ชื่อ-สกุล</th><th class="n">ลูกจ้างสะสม %</th><th class="n">นายจ้างสมทบ %</th><th>วันที่เป็นสมาชิก</th></tr></thead><tbody>${D.map((x,i)=>{const o=((st.prof||{})[x.pid]||{}).pvdOpt||{};const m=pvdMemOf(x.pid,x.e);
+     return `<tr><td><input type="checkbox" name="m${i}" ${m==='Y'?'checked':''} aria-label="สมาชิก ${esc(x.name)}"></td><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td class="n"><input name="a${i}" inputmode="decimal" style="width:70px;text-align:right" value="${esc(o.emp??(num(x.e.pvdEmp)||''))}"></td><td class="n"><input name="b${i}" inputmode="decimal" style="width:70px;text-align:right" value="${esc(o.er??(num(x.e.pvdEr)||''))}"></td><td><input name="d${i}" class="bed" inputmode="numeric" placeholder="วว/ดด/ปปปป" style="width:120px" value="${esc(toBE(((st.prof||{})[x.pid]||{}).pvdMemDate||''))}"></td></tr>`}).join('')}</tbody></table></div>
+   <div class="row" style="margin-top:10px"><button class="pri" type="submit">${ICO('save')}บันทึกและคำนวณใหม่</button><button type="button" class="ghost" id="pvAll">ติ๊กทุกคน</button><button type="button" class="ghost" id="pvNone">ไม่ติ๊กทุกคน</button></div></form>`,true);
+  $('#pvAll').addEventListener('click',()=>document.querySelectorAll('#pvF input[type=checkbox]').forEach(c=>c.checked=true));
+  $('#pvNone').addEventListener('click',()=>document.querySelectorAll('#pvF input[type=checkbox]').forEach(c=>c.checked=false));
+  $('#pvF').addEventListener('submit',ev=>{ev.preventDefault();const fv=new FormData(ev.target);st.prof=st.prof||{};
+    D.forEach((x,i)=>{const P=st.prof[x.pid]=st.prof[x.pid]||{};const mem=fv.get('m'+i)?'Y':'N';P.pvdOpt={mem,emp:String(fv.get('a'+i)||'').trim(),er:String(fv.get('b'+i)||'').trim()};const dd=parseDate(String(fv.get('d'+i)||'').trim());if(dd)P.pvdMemDate=dd});
+    applyPvdOpt();closeModal();recalcCurrent();renderProf();toast('บันทึกสมาชิกกองทุนสำรองฯ แล้ว')})}let addrWarn=[];
 function storedMembers(){const o={};for(const [pid,p] of Object.entries(st.prof||{}))if(/^\d{13}$/.test(pid)&&p.fnameTh)o[pid]={fnameTh:p.fnameTh,lnameTh:p.lnameTh||'',empDate:p.pvdEmpDate||''};return o}
 let nameDiffs=[];
 function memFromProf(){const o={};for(const [pid,p] of Object.entries(st.prof||{}))if(/^\d{13}$/.test(pid)&&(p.memberCode||p.pvdMemDate))o[pid]={code:p.memberCode||'',prefix:sv(p.title),emp:num(p.pvdEmpAmt),er:num(p.pvdErAmt),memDate:p.pvdMemDate||'',email:p.email||'',mobile:p.mobile||''};return o}
 
 /* เปลี่ยนชื่อ-นามสกุล: เก็บในประวัติพนักงาน แล้วใช้ทุกครั้งที่นำเข้า/คำนวณ */
-function applyNames(){const P=st.prof||{};
+function applyNames(){applyPvdOpt();const P=st.prof||{};
   for(const pid in P)if(P[pid].position){const v=P[pid].position;st.emps.forEach(e=>{if(e.pid===pid&&!e.position)e.position=v})}
   for(const pid in P){const L=P[pid].names;if(!L||!L.length)continue;
     const set=(r,n)=>{r.prefix=n.prefix;r.fname=n.fname;r.lname=n.lname};
@@ -1354,8 +1380,8 @@ function renderStats(){
 }
 
 /* ---------- register ---------- */
-const COLS=[['code','รหัส'],['name','ชื่อ-สกุล'],['dept','แผนก'],['salary','เงินเดือน/ค่าจ้าง',1],['ot','OT',1],['other','รายได้อื่น',1],['gross','รวมเงินได้',1],['tax','ภาษี',1],['sso','ปกส.',1],['pvd','กองทุนสำรองฯ',1],['ewf','กสล.',1],['slf','กยศ.',1],['garnish','อายัด',1],['oth','หักอื่น',1],['net','สุทธิ',1]];
-const cval=(r,k)=>({name:fullName(r),salary:r.it.salary+r.it.posAllow+r.it.colAllow,ot:r.it.ot,other:R2(r.gross-r.it.salary-r.it.posAllow-r.it.colAllow-r.it.ot),oth:R2(r.loan+r.advance+r.otherDed)}[k]??r[k]);
+const COLS=[['code','รหัส'],['name','ชื่อ-สกุล'],['dept','แผนก'],['salary','เงินเดือน/ค่าจ้าง',1],['ot','OT',1],['bonus','โบนัส',1],['other','รายได้อื่น',1],['gross','รวมเงินได้',1],['tax','ภาษี',1],['sso','ปกส.',1],['pvd','กองทุนสำรองฯ',1],['ewf','กสล.',1],['slf','กยศ.',1],['garnish','อายัด',1],['oth','หักอื่น',1],['net','สุทธิ',1]];
+const cval=(r,k)=>({name:fullName(r),salary:r.it.salary+r.it.posAllow+r.it.colAllow,ot:r.it.ot,bonus:r.it.bonus||0,other:R2(r.gross-r.it.salary-r.it.posAllow-r.it.colAllow-r.it.ot-(r.it.bonus||0)),oth:R2(r.loan+r.advance+r.otherDed)}[k]??r[k]);
 function renderReg(){
   const w=$('#regWrap');
   $('#regPeriod').textContent=cur?`งวด ${pName(cur)} · จ่าย ${fmtDateTH(cur.payDate)}`:'';
@@ -1436,7 +1462,7 @@ function slipHTML(rows,P0=cur){
     const ded=[['ภาษีหัก ณ ที่จ่าย',r.tax],['ประกันสังคม',r.sso],['กองทุนสำรองเลี้ยงชีพ',r.pvd],['กองทุนสงเคราะห์ลูกจ้าง',r.ewf],['กยศ.',r.slf],['อายัดตามคำสั่งศาล',r.garnish],['ชำระเงินกู้',r.loan],['เบิกล่วงหน้า',r.advance],['หักอื่นๆ',r.otherDed]].filter(x=>x[1]);
     const n=Math.max(inc.length,ded.length,6);let tr='';
     for(let i=0;i<n;i++)tr+=`<tr><td>${esc(inc[i]?.[0]||'')}</td><td class="n">${inc[i]?fm(inc[i][1]):''}</td><td>${esc(ded[i]?.[0]||'')}</td><td class="n">${ded[i]?fm(ded[i][1]):''}</td></tr>`;
-    return `<div class="slip"><div class="sh"><div><h1>${esc(c.name||'')}</h1><div class="small">${esc(c.address||'')}</div></div><div style="text-align:right"><h2>${P.year?'สรุปเงินได้และรายการหักทั้งปี':'ใบแจ้งเงินเดือน / PAY SLIP'}</h2><div>งวด <b>${pName(P)}</b></div><div>${P.year?'รวม '+P.months.length+' งวด':'วันที่จ่าย '+fmtDateTH(P.payDate)}</div></div></div><div class="sb">
+    return `<div class="slip"><div class="sh"><div><h1>${esc(c.name||'')}</h1><div class="small">${esc(c.address||'')}</div></div><div style="text-align:right"><h2>${P.year?'สรุปเงินได้และรายการหักทั้งปี':'ใบแจ้งเงินเดือน / PAY SLIP'}</h2><div>งวด <b>${pName(P)}</b></div>${BR?`<div style="font-weight:800;color:#0f766e">สาขา: ${esc(brLabel(BR))}</div>`:''}<div>${P.year?'รวม '+P.months.length+' งวด':'วันที่จ่าย '+fmtDateTH(P.payDate)}</div></div></div><div class="sb">
     <table style="margin:8px 0"><tr><td>รหัส: <b>${esc(r.code)}</b></td><td>ชื่อ: <b>${esc(fullName(r))}</b></td><td>แผนก: ${esc(r.dept)}</td><td>ตำแหน่ง: ${esc(r.position)}</td></tr>
     <tr><td colspan="2">เลขประจำตัวผู้เสียภาษี: ${esc(r.pid)}</td><td colspan="2">โอนเข้าบัญชี: ${esc(r.bank)} ${esc(r.acct?'xxx'+r.acct.slice(-4):'')}</td></tr></table>
     <table class="b"><thead><tr><th class="i">รายได้</th><th class="i n">จำนวนเงิน</th><th class="d">รายการหัก</th><th class="d n">จำนวนเงิน</th></tr></thead><tbody>${tr}</tbody>
@@ -1469,7 +1495,7 @@ function sumEntries(rows){const I=st.S.items;const S=f=>sumRows(rows,f);const E=
   E.push({t:'item',label:'นำส่งกองทุนสงเคราะห์ลูกจ้าง (ลูกจ้าง + นายจ้าง)',v:R2(S('ewf')+S('ewfEr'))});
   E.push({t:'grand',label:'ค่าใช้จ่ายเงินเดือนรวมของบริษัท (รายได้ + เงินสมทบนายจ้าง)',v:R2(S('gross')+S('ssoEr')+S('pvdEr')+S('ewfEr'))});
   return E}
-function sumSheet(rows,P){return {name:'สรุปรวมเงินเดือน',report:sumEntries(rows),head:[st.S.co.name||'(ชื่อบริษัท)','สรุปรวมการจ่ายเงินเดือน',`งวด ${pName(P)} · ${P.year?'รวม '+P.months.length+' งวด':'วันที่จ่าย '+fmtDateTH(P.payDate)}`],cols:[58,20,8]}}
+function sumSheet(rows,P){const ch=coHead('สรุปรวมการจ่ายเงินเดือน',`งวด ${pName(P)} · ${P.year?'รวม '+P.months.length+' งวด':'วันที่จ่าย '+fmtDateTH(P.payDate)}`);return {name:'สรุปรวมเงินเดือน',report:sumEntries(rows),head:ch.slice(0,3).map(x=>x[0]),cols:[58,20,8]}}
 function regSheets(rows=CR(),P=cur){
   const I=st.S.items,keys=Object.keys(I);
   const sub=`งวด ${pName(P)}  ${P.year?'รวม '+P.months.length+' งวด':'วันที่จ่าย '+fmtDateTH(P.payDate)}`;
@@ -1481,13 +1507,13 @@ function regSheets(rows=CR(),P=cur){
   const dRows=[['แผนก','จำนวนคน','รวมเงินได้','ภาษี','ประกันสังคม','กองทุนสำรองฯ','กสล.','รวมหัก','จ่ายสุทธิ','นายจ้างสมทบรวม'],...Object.entries(dp).map(([d,o])=>[d,o.n,R2(o.g),R2(o.t),R2(o.s),R2(o.p),R2(o.e),R2(o.d),R2(o.net),R2(o.er)])];
   // journal
   const A=st.S.acc,AN=st.S.accNames;const dr={};
-  rows.forEach(r=>keys.forEach(k=>{const v=r.it[k];if(!v)return;const ac=I[k].acct||'5101';const kk=ac+'|'+(r.dept||'-');dr[kk]=(dr[kk]||0)+v}));
+  rows.forEach(r=>keys.forEach((k,ki)=>{const v=r.it[k];if(!v)return;const kk=String(ki).padStart(2,'0')+'|'+k+'|'+(r.dept||'-');dr[kk]=(dr[kk]||0)+v}));
   const J=[['รหัสบัญชี','ชื่อบัญชี','แผนก/ศูนย์ต้นทุน','เดบิต','เครดิต','คำอธิบาย']];
-  Object.keys(dr).sort().forEach(k=>{const [ac,d]=k.split('|');J.push([ac,AN[ac]||'ค่าใช้จ่ายพนักงาน',d,R2(dr[k]),'',`ค่าจ้างงวด ${perName(P.y,P.m)}`])});
+  Object.keys(dr).sort().forEach(k=>{const [,it,d]=k.split('|');J.push(['',I[it].label,d,R2(dr[k]),'',`${I[it].label} งวด ${P.year?'ทั้งปี '+(P.y+543):perName(P.y,P.m)}`])});
   const er=[['erSso',sumRows(rows,'ssoEr')],['erPvd',sumRows(rows,'pvdEr')],['erEwf',sumRows(rows,'ewfEr')]];
-  er.forEach(([k,v])=>{if(v)J.push([A[k][0],A[k][1],'',v,'','เงินสมทบส่วนนายจ้าง'])});
+  er.forEach(([k,v])=>{if(v)J.push(['',A[k][1],'',v,'','เงินสมทบส่วนนายจ้าง'])});
   const cr=[['tax',sumRows(rows,'tax')],['sso',sumRows(rows,x=>x.sso+x.ssoEr)],['pvd',sumRows(rows,x=>x.pvd+x.pvdEr)],['ewf',sumRows(rows,x=>x.ewf+x.ewfEr)],['slf',sumRows(rows,'slf')],['garnish',sumRows(rows,'garnish')],['loan',sumRows(rows,'loan')],['advance',sumRows(rows,'advance')],['otherDed',sumRows(rows,'otherDed')],['net',sumRows(rows,'net')]];
-  cr.forEach(([k,v])=>{if(v)J.push([A[k][0],A[k][1],'','',v,''])});
+  cr.forEach(([k,v])=>{if(v)J.push(['',A[k][1],'','',v,''])});
   const tD=R2(J.slice(1).reduce((a,x)=>a+(+x[3]||0),0)),tC=R2(J.slice(1).reduce((a,x)=>a+(+x[4]||0),0));
   J.push(['','รวม','',tD,tC,tD===tC?'สมดุล':'ไม่สมดุล ตรวจสอบ']);
   return [{name:'ทะเบียนเงินเดือน',rows:[...coHead('ทะเบียนการจ่ายเงินเดือน',sub),H,...data,tot],cols:[6,8,24,16,12,16,8,...Array(H.length-7).fill(13)],plain:[0,3]},
@@ -1511,15 +1537,45 @@ const REPORTS=[
  ['กยศ.','รายชื่อผู้กู้และยอดหักนำส่งกองทุนเงินให้กู้ยืมเพื่อการศึกษา',[['Excel',()=>repSlf()]]],
  ['อายัดเงินเดือนตามคำสั่งศาล','เลขที่คดีตามหมาย เจ้าหนี้ตามคำพิพากษา และจำนวนเงินที่อายัด สำหรับนำส่งสำนักงานบังคับคดี — กด “ระบุคดี/เจ้าหนี้” เพื่อกรอกข้อมูลตามหมายอายัด',[['Excel',()=>repGarn()],['ระบุคดี/เจ้าหนี้',()=>garnEdit()]]],
  ['โอนเงินเดือน กสิกรไทย (K-Cash Connect Plus)','ข้อมูลสำหรับวางลง KBank Excel Template เพื่อสร้าง Text File อัปโหลด พร้อมสรุปยอดตรวจกับ Header และรายชื่อที่โอนผ่านกสิกรไทยไม่ได้',[['Excel',()=>cur.year?repBank():repKBank()]]],
- ['ไฟล์โอนเงินเดือนทุกธนาคาร','รายชื่อ เลขบัญชี ยอดสุทธิ แยกสรุปตามธนาคาร',[['Excel',()=>repBank()],['CSV',()=>repBankCsv()]]]
+ ['ไฟล์โอนเงินเดือนทุกธนาคาร','รายชื่อ เลขบัญชี ยอดสุทธิ แยกสรุปตามธนาคาร',[['Excel',()=>repBank()],['CSV',()=>repBankCsv()]]],
+ ['หนังสือรับรองเงินเดือน','ออกหนังสือรับรองเงินเดือนรายบุคคล (A4) ระบุตำแหน่ง วันเริ่มงาน อัตราเงินเดือน และวัตถุประสงค์ — พร้อมช่องลงนามผู้มีอำนาจ',[['พิมพ์หนังสือ',()=>certPrint()]]]
 ];
+function certRows(){if(!cur)return [];if(cur.year){const L=cur.months[cur.months.length-1];return brF(L.rows)}return CR()}
+let certState={emp:'',purpose:'',allow:true,ytd:false};
+function certCtl(){const R=certRows();const s=certState;return `<div class="form" style="grid-template-columns:1fr;gap:6px;margin-bottom:8px">
+  <select id="rCertEmp" aria-label="เลือกพนักงานสำหรับหนังสือรับรอง">${R.map(r=>`<option value="${esc(r.code)}" ${r.code===s.emp?'selected':''}>${esc(r.code)} ${esc(fullName(r))}</option>`).join('')}<option value="*" ${s.emp==='*'?'selected':''}>พนักงานทุกคน (${R.length} ฉบับ)</option></select>
+  <input id="rCertFor" placeholder="ออกให้เพื่อ… เช่น ประกอบการขอสินเชื่อ / ขอวีซ่า" value="${esc(s.purpose)}" aria-label="วัตถุประสงค์">
+  <label class="chk"><input type="checkbox" id="rCertAllow" ${s.allow?'checked':''}><span>แสดงค่าตอบแทนประจำอื่น (ค่าตำแหน่ง ค่าครองชีพ ค่าวิชาชีพ ค่าที่พัก ค่าโทรศัพท์)</span></label>
+  <label class="chk"><input type="checkbox" id="rCertYtd" ${s.ytd?'checked':''}><span>แสดงรายได้สะสมตั้งแต่ต้นปี</span></label></div>`}
+document.addEventListener('change',e=>{const id=e.target&&e.target.id;
+  if(id==='rCertEmp')certState.emp=e.target.value;if(id==='rCertFor')certState.purpose=e.target.value;if(id==='rCertAllow')certState.allow=e.target.checked;if(id==='rCertYtd')certState.ytd=e.target.checked});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='rCertFor')certState.purpose=e.target.value});
+const thDateLong=d=>{if(!d)return '';const [y,m,dd]=String(d).slice(0,10).split('-').map(Number);return `${dd} ${TH_M[m-1]} ${y+543}`};
+function certHTML(r){const c=st.S.co;const D=(directory().find(x=>x.pid===r.pid)||{});const start=D.start||r.startDate||'',end=D.end||'';const left=!!(end&&!D.active);
+  const I=st.S.items;const AL=['posAllow','colAllow','profAllow','housing','phone'].map(k=>[I[k]?I[k].label:k,num((r.it||{})[k])]).filter(x=>x[1]);
+  const rate=num(r.rate)||num((r.it||{}).salary);const reg=R2(rate+AL.reduce((a,x)=>a+x[1],0));const purpose=(certState.purpose||'').trim();
+  const today=new Date().toISOString().slice(0,10);const lm=cur.year?cur.months[cur.months.length-1].m:cur.m;const showAl=AL.length&&certState.allow;
+  return `<div class="cert" style="page-break-after:always;font-size:15.5px;line-height:1.9;padding:6mm 4mm">
+   <div style="text-align:center;border-bottom:2px solid #0f766e;padding-bottom:8px;margin-bottom:14px"><div style="font-size:21px;font-weight:800">${esc(c.name||'')}</div><div style="font-size:13px">${esc(c.address||'')}</div>${c.taxId?`<div style="font-size:13px">เลขประจำตัวผู้เสียภาษีอากร ${esc(c.taxId)}${BR?` · สาขา ${esc(brLabel(BR))}`:''}</div>`:''}</div>
+   <div style="display:flex;justify-content:space-between"><span>ที่ ......................................</span><span>วันที่ ${thDateLong(today)}</span></div>
+   <h2 style="text-align:center;margin:18px 0 10px;font-size:22px">หนังสือรับรองเงินเดือน</h2>
+   <p style="margin:0">เรื่อง&nbsp;&nbsp;รับรองเงินเดือน</p><p style="margin:0 0 10px">เรียน&nbsp;&nbsp;ผู้ที่เกี่ยวข้อง</p>
+   <p style="text-indent:2.5em;margin:0">หนังสือฉบับนี้ออกให้เพื่อรับรองว่า <b>${esc(fullName(r))}</b>${/^\d{13}$/.test(r.pid)?` เลขประจำตัวประชาชน <b>${esc(r.pid)}</b>`:''} ${left?'เคยเป็นพนักงานของ':'เป็นพนักงานของ'} <b>${esc(c.name||'')}</b>${start?` ตั้งแต่วันที่ ${thDateLong(start)}`:''}${left?` ถึงวันที่ ${thDateLong(end)}`:' จนถึงปัจจุบัน'} ${r.position?`${left?'ตำแหน่งสุดท้าย':'ปัจจุบันดำรงตำแหน่ง'} <b>${esc(r.position)}</b>`:''}${r.dept&&!/^พนักงานราย/.test(r.dept)?` สังกัด${esc(r.dept)}`:''} ได้รับเงินเดือนอัตราเดือนละ <b>${fm(rate)}</b> บาท (${esc(bahtText(rate))})${showAl?' และค่าตอบแทนประจำอื่น ดังนี้':''}</p>
+   ${showAl?`<table style="margin:8px 0 8px 3em;border-collapse:collapse;width:70%"><tr><td>เงินเดือน</td><td style="text-align:right;padding-left:30px">${fm(rate)}</td><td style="padding-left:8px">บาท</td></tr>${AL.map(([l,v])=>`<tr><td>${esc(l)}</td><td style="text-align:right;padding-left:30px">${fm(v)}</td><td style="padding-left:8px">บาท</td></tr>`).join('')}<tr style="font-weight:800;border-top:1px solid #333"><td>รวมรายได้ประจำต่อเดือน</td><td style="text-align:right;padding-left:30px">${fm(reg)}</td><td style="padding-left:8px">บาท</td></tr></table>`:''}
+   ${certState.ytd?`<p style="text-indent:2.5em;margin:0">รายได้สะสมตั้งแต่เดือนมกราคม ถึงเดือน${TH_M[lm-1]} ${cur.y+543} รวมเป็นเงิน <b>${fm(r.ytdGross||r.ytdIncome)}</b> บาท</p>`:''}
+   <p style="text-indent:2.5em;margin:6px 0 0">${purpose?`ออกให้ไว้เพื่อ${esc(purpose.replace(/^เพื่อ/,''))}`:'ออกให้ไว้เพื่อเป็นหลักฐาน'}</p>
+   <p style="text-indent:2.5em;margin:0">จึงเรียนมาเพื่อโปรดทราบ</p>
+   <div style="margin:30px 0 0 50%;text-align:center">ขอแสดงความนับถือ<br><br><br>ลงชื่อ .................................................<br>(${esc(c.signer||'.................................................')})<br>${esc(c.signerPos||'ผู้มีอำนาจลงนาม')}<br>${esc(c.name||'')}</div>
+   <p style="font-size:12px;color:#555;margin-top:24px">หมายเหตุ: หนังสือรับรองฉบับนี้ใช้ได้เฉพาะเมื่อมีลายมือชื่อผู้มีอำนาจและประทับตราบริษัท (ถ้ามี)</p></div>`}
+function certPrint(){const R=certRows();if(!R.length){toast('ยังไม่มีข้อมูลพนักงาน');return}const sel=$('#rCertEmp');const e=(sel&&sel.value)||certState.emp||R[0].code;
+  const L=e==='*'?R:R.filter(r=>r.code===e);if(!L.length){toast('เลือกพนักงาน');return}printDoc('หนังสือรับรองเงินเดือน_'+(e==='*'?'ทุกคน':e),L.map(certHTML).join(''))}
 function renderReports(){withYear(renderReports0)}
 function renderReports0(){
   const ps=allPeriods();const ry=repYear();const ck=ry?'Y'+ry:(cur?`${cur.y}-${pad2(cur.m)}`:'');const ys=[...new Set(ps.map(k=>+k.slice(0,4)))].sort((a,b)=>b-a);
   $('#rPeriod').innerHTML=ps.length?`<optgroup label="สรุปรวมทั้งปี">${ys.map(y=>`<option value="Y${y}" ${('Y'+y)===ck?'selected':''}>รวมทั้งปี ${y+543}</option>`).join('')}</optgroup><optgroup label="รายเดือน">`+ps.slice().reverse().map(k=>`<option value="${k}" ${k===ck?'selected':''}>${TH_M[+k.slice(5)-1]} ${+k.slice(0,4)+543}</option>`).join('')+'</optgroup>':'<option>-</option>';
   {const hd=document.querySelector('#p-rep h2');if(hd)hd.textContent=ry?'รายงานสรุปรวมทั้งปี '+(ry+543):'รายงานนำส่งประจำงวด'}
-  const RI=[["slip", "acc"], ["file", "acc"], ["table", "ink"], ["receipt", "brn"], ["shield", "blue"], ["heart", "grn"], ["piggy", "blue"], ["cap", "amb"], ["gavel", "red"], ["bank", "kb"], ["bank", "ink"]];
-  $('#repList').innerHTML=REPORTS.map((x,i)=>`<div class="card rc ${RI[i][1]}"><div class="rch"><i class="chip">${ICO(RI[i][0])}</i><h3 style="margin:0">${x[0]}</h3></div><p>${x[1]}</p>${i===0&&cur?`<select id="rSlipEmp" aria-label="เลือกพนักงาน"><option value="">พนักงานทุกคน (${CR().length} คน)</option>${CR().map(r=>`<option value="${esc(r.code)}">${esc(r.code)} ${esc(fullName(r))}</option>`).join('')}</select>`:''}<div class="row"><button class="pri" data-v="${i}" ${cur&&CR().length?'':'disabled'}>${ICO('eye')}ดู / พิมพ์</button>${x[2].map((b,j)=>`<button data-r="${i}-${j}" ${cur&&CR().length?'':'disabled'}>${ICO(/Excel/.test(b[0])?'excel':/พิมพ์/.test(b[0])?'print':/สลิป/.test(b[0])?'slip':'file')}${b[0]}</button>`).join('')}</div></div>`).join('');
+  const RI=[["slip", "acc"], ["file", "acc"], ["table", "ink"], ["receipt", "brn"], ["shield", "blue"], ["heart", "grn"], ["piggy", "blue"], ["cap", "amb"], ["gavel", "red"], ["bank", "kb"], ["bank", "ink"], ["file", "grn"]];
+  $('#repList').innerHTML=REPORTS.map((x,i)=>`<div class="card rc ${RI[i][1]}"><div class="rch"><i class="chip">${ICO(RI[i][0])}</i><h3 style="margin:0">${x[0]}</h3></div><p>${x[1]}</p>${i===REPORTS.length-1&&cur?certCtl():''}${i===0&&cur?`<select id="rSlipEmp" aria-label="เลือกพนักงาน"><option value="">พนักงานทุกคน (${CR().length} คน)</option>${CR().map(r=>`<option value="${esc(r.code)}">${esc(r.code)} ${esc(fullName(r))}</option>`).join('')}</select>`:''}<div class="row"><button class="pri" data-v="${i}" ${cur&&CR().length?'':'disabled'}>${ICO('eye')}ดู / พิมพ์</button>${x[2].map((b,j)=>`<button data-r="${i}-${j}" ${cur&&CR().length?'':'disabled'}>${ICO(/Excel/.test(b[0])?'excel':/พิมพ์/.test(b[0])?'print':/สลิป/.test(b[0])?'slip':'file')}${b[0]}</button>`).join('')}</div></div>`).join('');
   const p=cur||getPeriod();const ny=p.m===12?p.y+1:p.y,nm=p.m===12?1:p.m+1;const d=n=>`${n} ${TH_MS[nm-1]} ${ny+543}`;
   const due=[[d(7),'ยื่น ภ.ง.ด.1 และชำระภาษี (แบบกระดาษ)'],[d(15),'ยื่น ภ.ง.ด.1 ผ่าน e-Filing (ขยายเวลา)'],[d(15),'นำส่งเงินสมทบประกันสังคม สปส.1-10'],[d(15),'นำส่งกองทุนสงเคราะห์ลูกจ้าง (สกล.3)'],['3 วันทำการ','นำส่งกองทุนสำรองเลี้ยงชีพ ภายใน 3 วันทำการนับจากวันจ่ายค่าจ้าง'],['ตามหนังสือ','นำส่ง กยศ. และเงินอายัด ตามกำหนดในหนังสือแจ้ง/หมายอายัด']];
   if(p.m===12)due.push([`28 ก.พ. ${ny+543}`,'ยื่น ภ.ง.ด.1ก และมอบหนังสือรับรอง 50 ทวิ ให้ลูกจ้าง']);
@@ -1543,10 +1599,10 @@ function yearCur(y){const months=[];const by=new Map();
   return {y,m:0,year:true,payDate:months[months.length-1].payDate,months,rows:[...by.values()],issues:[]}}
 let REPY=null;const repYear=()=>yearMode||REPY;
 function withYear(fn){const y=repYear();if(!y)return fn();const save=cur;const yc=yearCur(y);if(!yc){toast('ปีนี้ยังไม่มีข้อมูล');return}cur=yc;try{return fn()}finally{cur=save}}
-function monthSheet(){const T=(R,f)=>sumRows(R,f);const H=['งวด','จำนวนคน','รวมเงินได้','เงินได้พึงประเมิน','ภาษีหัก ณ ที่จ่าย','ประกันสังคม ลจ.','ประกันสังคม นจ.','กองทุนสำรองฯ ลจ.','กองทุนสำรองฯ นจ.','กสล. ลจ.','กสล. นจ.','กยศ.','อายัด','เงินกู้/เบิก/หักอื่น','รวมรายการหัก','จ่ายสุทธิ'];
-  const row=(lab,R)=>[lab,R.length,T(R,'gross'),T(R,'taxable'),T(R,'tax'),T(R,'sso'),T(R,'ssoEr'),T(R,'pvd'),T(R,'pvdEr'),T(R,'ewf'),T(R,'ewfEr'),T(R,'slf'),T(R,'garnish'),T(R,r=>r.loan+r.advance+r.otherDed),T(R,'totalDed'),T(R,'net')];
+function monthSheet(){const T=(R,f)=>sumRows(R,f);const H=['งวด','จำนวนคน','โบนัส','รวมเงินได้','เงินได้พึงประเมิน','ภาษีหัก ณ ที่จ่าย','ประกันสังคม ลจ.','ประกันสังคม นจ.','กองทุนสำรองฯ ลจ.','กองทุนสำรองฯ นจ.','กสล. ลจ.','กสล. นจ.','กยศ.','อายัด','เงินกู้/เบิก/หักอื่น','รวมรายการหัก','จ่ายสุทธิ'];
+  const row=(lab,R)=>[lab,R.length,T(R,r=>(r.it&&r.it.bonus)||0),T(R,'gross'),T(R,'taxable'),T(R,'tax'),T(R,'sso'),T(R,'ssoEr'),T(R,'pvd'),T(R,'pvdEr'),T(R,'ewf'),T(R,'ewfEr'),T(R,'slf'),T(R,'garnish'),T(R,r=>r.loan+r.advance+r.otherDed),T(R,'totalDed'),T(R,'net')];
   const L=cur.months.map(x=>row(TH_M[x.m-1],brF(x.rows)));const tot=['รวมทั้งปี',CR().length+' คน',...L[0].slice(2).map((_,i)=>R2(L.reduce((a,r)=>a+r[i+2],0)))];
-  return {name:'สรุปรายเดือน',rows:[...coHead('สรุปรายเดือน ปี '+(cur.y+543),subP()),H,...L,tot],cols:[14,10,...Array(14).fill(14)],plain:[1]}}
+  return {name:'สรุปรายเดือน',rows:[...coHead('สรุปรายเดือน ปี '+(cur.y+543),subP()),H,...L,tot],cols:[14,10,...Array(15).fill(14)],plain:[1]}}
 function subP(){return cur.year?`รวมทั้งปี ${cur.y+543} (${cur.months.length} งวด: ${cur.months.map(x=>TH_MS[x.m-1]).join(' ')})`:`งวด ${pName(cur)}`}
 function repPnd1(){
   const {L,data}=pnd1Rows();const c=st.S.co;
@@ -1762,6 +1818,7 @@ const fmK=v=>v>=1e6?(v/1e6).toFixed(2)+'ล.':v>=1e3?(v/1e3).toFixed(0)+'K':fm(v
 function hbars(rows,title,color){const max=Math.max(1,...rows.map(r=>r[1]));
   return `<div><b>${title}</b>${rows.filter(r=>r[1]).map(([l,v])=>`<div class="hb"><span>${esc(l)}</span><div><i style="width:${(v/max*100).toFixed(1)}%;background:${color}"></i></div><b>${fm(v)}</b></div>`).join('')||'<p class="note">ไม่มี</p>'}</div>`}
 const T=(rows,f)=>sumRows(rows,f);
+const INC4=[['เงินเดือน/ค่าจ้าง',r=>R2(((r.it||{}).salary||0)+((r.it||{}).posAllow||0)+((r.it||{}).colAllow||0))],['OT',r=>(r.it||{}).ot||0],['โบนัส',r=>(r.it||{}).bonus||0],['รายได้อื่น',r=>R2(r.gross-((r.it||{}).salary||0)-((r.it||{}).posAllow||0)-((r.it||{}).colAllow||0)-((r.it||{}).ot||0)-((r.it||{}).bonus||0))]];
 function renderView(){
   const {y,mv,code}=viewState();
   if(y){if(mv==='Y'){if(yearMode!==y){yearMode=y;$('#pYear').value=y+543;$('#pMonth').value='Y';$('#pDate').disabled=true;$('#btnCalc span').textContent='ดูสรุปทั้งปี';renderStats();renderReg()}}
@@ -1773,18 +1830,18 @@ function renderView(){
     if(!code){const allRows=ms.flatMap(x=>x.rows);
       stt.innerHTML=tile('งวดในปี',ms.length+' เดือน','','cal')+tile('พนักงาน (ทั้งปี)',Object.keys(A.emp).length+' คน','','users')+tile('รวมเงินได้ทั้งปี',fm(T(allRows,'gross')),'','wallet')+tile('ภาษีหัก ณ ที่จ่าย',fm(T(allRows,'tax')),'acc','receipt')+tile('ประกันสังคม (ลจ.)',fm(T(allRows,'sso')),'blue','shield')+tile('จ่ายสุทธิ',fm(T(allRows,'net')),'teal','cash');
       ch.innerHTML=barChart(ms.map(x=>({label:TH_MS[x.m-1],net:T(x.rows,'net'),tax:T(x.rows,'tax'),ded:R2(T(x.rows,'totalDed')-T(x.rows,'tax'))})),`เงินเดือนรายเดือน ปี ${y+543}`);
-      body.innerHTML=`<h3>สรุปรายเดือน</h3><div class="tbl-wrap"><table><thead><tr><th>งวด</th><th class="n">คน</th><th class="n">รวมเงินได้</th><th class="n">เงินได้พึงประเมิน</th><th class="n">ภาษี</th><th class="n">ปกส. ลจ.</th><th class="n">ปกส. นจ.</th><th class="n">PVD ลจ.</th><th class="n">PVD นจ.</th><th class="n">กสล.</th><th class="n">กยศ.</th><th class="n">อายัด</th><th class="n">หักอื่น</th><th class="n">จ่ายสุทธิ</th><th>สถานะ</th></tr></thead>
-        <tbody>${ms.map(x=>`<tr data-m="${x.m}"><td>${TH_M[x.m-1]}</td><td class="n">${x.rows.length}</td>${['gross','taxable','tax','sso','ssoEr','pvd','pvdEr','ewf','slf','garnish'].map(f=>`<td class="n">${fz(T(x.rows,f))}</td>`).join('')}<td class="n">${fz(T(x.rows,r=>r.loan+r.advance+r.otherDed))}</td><td class="n"><b>${fm(T(x.rows,'net'))}</b></td><td><span class="tag ok">บันทึกแล้ว</span></td></tr>`).join('')}</tbody>
-        <tfoot><tr><td>รวม</td><td></td>${['gross','taxable','tax','sso','ssoEr','pvd','pvdEr','ewf','slf','garnish'].map(f=>`<td class="n">${fm(T(allRows,f))}</td>`).join('')}<td class="n">${fm(T(allRows,r=>r.loan+r.advance+r.otherDed))}</td><td class="n">${fm(T(allRows,'net'))}</td><td></td></tr></tfoot></table></div>
-        <h3>สรุปรายบุคคลทั้งปี</h3><div class="tbl-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ-สกุล</th><th>สถานะ</th><th class="n">เดือน</th><th class="n">รวมเงินได้</th><th class="n">เงินได้พึงประเมิน</th><th class="n">ยอดยกมา</th><th class="n">ภาษี</th><th class="n">ปกส.</th><th class="n">PVD</th><th class="n">จ่ายสุทธิ</th></tr></thead>
-        <tbody>${Object.values(A.emp).sort((a,b)=>a.left-b.left||a.code.localeCompare(b.code)).map(o=>`<tr data-e="${esc(o.code)}"><td>${esc(o.code)}</td><td style="white-space:nowrap">${esc(o.name)}</td><td><span class="tag ${o.left?'':'ok'}">${o.left?'ออกแล้ว':'ทำงานอยู่'}</span></td><td class="n">${Object.keys(o.rows).length}</td><td class="n">${fm(o.sum.gross)}</td><td class="n">${fm(o.sum.taxable)}</td><td class="n">${fz(o.open)}</td><td class="n">${fm(o.sum.tax)}</td><td class="n">${fm(o.sum.sso)}</td><td class="n">${fz(o.sum.pvd)}</td><td class="n"><b>${fm(o.sum.net)}</b></td></tr>`).join('')}</tbody>
-        <tfoot><tr><td colspan="4">รวม ${Object.keys(A.emp).length} คน</td>${['gross','taxable'].map(f=>`<td class="n">${fm(R2(Object.values(A.emp).reduce((a,o)=>a+o.sum[f],0)))}</td>`).join('')}<td class="n">${fz(R2(Object.values(A.emp).reduce((a,o)=>a+o.open,0)))}</td>${['tax','sso','pvd','net'].map(f=>`<td class="n">${fm(R2(Object.values(A.emp).reduce((a,o)=>a+o.sum[f],0)))}</td>`).join('')}</tr></tfoot></table></div>
+      body.innerHTML=`<h3>สรุปรายเดือน</h3><div class="tbl-wrap"><table><thead><tr><th>งวด</th><th class="n">คน</th>${INC4.map(x=>`<th class="n">${x[0]}</th>`).join('')}<th class="n">รวมเงินได้</th><th class="n">เงินได้พึงประเมิน</th><th class="n">ภาษี</th><th class="n">ปกส. ลจ.</th><th class="n">ปกส. นจ.</th><th class="n">PVD ลจ.</th><th class="n">PVD นจ.</th><th class="n">กสล.</th><th class="n">กยศ.</th><th class="n">อายัด</th><th class="n">หักอื่น</th><th class="n">จ่ายสุทธิ</th><th>สถานะ</th></tr></thead>
+        <tbody>${ms.map(x=>`<tr data-m="${x.m}"><td>${TH_M[x.m-1]}</td><td class="n">${x.rows.length}</td>${INC4.map(([,f])=>`<td class="n">${fz(T(x.rows,f))}</td>`).join('')}${['gross','taxable','tax','sso','ssoEr','pvd','pvdEr','ewf','slf','garnish'].map(f=>`<td class="n">${fz(T(x.rows,f))}</td>`).join('')}<td class="n">${fz(T(x.rows,r=>r.loan+r.advance+r.otherDed))}</td><td class="n"><b>${fm(T(x.rows,'net'))}</b></td><td><span class="tag ok">บันทึกแล้ว</span></td></tr>`).join('')}</tbody>
+        <tfoot><tr><td>รวม</td><td></td>${INC4.map(([,f])=>`<td class="n">${fm(T(allRows,f))}</td>`).join('')}${['gross','taxable','tax','sso','ssoEr','pvd','pvdEr','ewf','slf','garnish'].map(f=>`<td class="n">${fm(T(allRows,f))}</td>`).join('')}<td class="n">${fm(T(allRows,r=>r.loan+r.advance+r.otherDed))}</td><td class="n">${fm(T(allRows,'net'))}</td><td></td></tr></tfoot></table></div>
+        <h3>สรุปรายบุคคลทั้งปี</h3><div class="tbl-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ-สกุล</th><th>สถานะ</th><th class="n">เดือน</th>${INC4.map(x=>`<th class="n">${x[0]}</th>`).join('')}<th class="n">รวมเงินได้</th><th class="n">เงินได้พึงประเมิน</th><th class="n">ยอดยกมา</th><th class="n">ภาษี</th><th class="n">ปกส.</th><th class="n">PVD</th><th class="n">จ่ายสุทธิ</th></tr></thead>
+        <tbody>${Object.values(A.emp).sort((a,b)=>a.left-b.left||a.code.localeCompare(b.code)).map(o=>`<tr data-e="${esc(o.code)}"><td>${esc(o.code)}</td><td style="white-space:nowrap">${esc(o.name)}</td><td><span class="tag ${o.left?'':'ok'}">${o.left?'ออกแล้ว':'ทำงานอยู่'}</span></td><td class="n">${Object.keys(o.rows).length}</td>${INC4.map(([,f])=>`<td class="n">${fz(T(Object.values(o.rows),f))}</td>`).join('')}<td class="n">${fm(o.sum.gross)}</td><td class="n">${fm(o.sum.taxable)}</td><td class="n">${fz(o.open)}</td><td class="n">${fm(o.sum.tax)}</td><td class="n">${fm(o.sum.sso)}</td><td class="n">${fz(o.sum.pvd)}</td><td class="n"><b>${fm(o.sum.net)}</b></td></tr>`).join('')}</tbody>
+        <tfoot><tr><td colspan="4">รวม ${Object.keys(A.emp).length} คน</td>${INC4.map(([,f])=>`<td class="n">${fm(T(Object.values(A.emp).flatMap(o=>Object.values(o.rows)),f))}</td>`).join('')}${['gross','taxable'].map(f=>`<td class="n">${fm(R2(Object.values(A.emp).reduce((a,o)=>a+o.sum[f],0)))}</td>`).join('')}<td class="n">${fz(R2(Object.values(A.emp).reduce((a,o)=>a+o.open,0)))}</td>${['tax','sso','pvd','net'].map(f=>`<td class="n">${fm(R2(Object.values(A.emp).reduce((a,o)=>a+o.sum[f],0)))}</td>`).join('')}</tr></tfoot></table></div>
         <p class="note">คลิกเดือนหรือชื่อพนักงานเพื่อดูรายละเอียด · “ยอดยกมา” คือเงินได้ก่อนงวดแรกที่มีในโปรแกรม (ถ้ามี)</p>`;
     }else{const o=A.emp[code];if(!o){body.innerHTML='<p class="note">ไม่พบข้อมูล</p>';return}
       const rs=Object.entries(o.rows).map(([m,r])=>({m:+m,r}));
       stt.innerHTML=tile('พนักงาน',esc(o.code)+' '+esc(o.name),'nm')+tile('จำนวนงวด',rs.length+' เดือน')+tile('เงินได้พึงประเมินทั้งปี',fm(o.last.ytdIncome))+tile('ภาษีทั้งปี',fm(o.last.ytdTax),'acc')+tile('ประกันสังคมทั้งปี',fm(o.last.ytdSso))+tile('จ่ายสุทธิรวม',fm(o.sum.net),'teal');
       ch.innerHTML=barChart(rs.map(x=>({label:TH_MS[x.m-1],net:x.r.net,tax:x.r.tax,ded:R2(x.r.totalDed-x.r.tax)})),`${esc(o.name)} — รายเดือน ปี ${y+543}`);
-      const F2=[['รวมเงินได้','gross'],['เงินได้พึงประเมิน','taxable'],['ภาษี','tax'],['ประกันสังคม','sso'],['กองทุนสำรองฯ','pvd'],['กสล.','ewf'],['กยศ.','slf'],['อายัด','garnish'],['หักอื่น',r=>r.loan+r.advance+r.otherDed],['จ่ายสุทธิ','net']];
+      const F2=[...INC4,['รวมเงินได้','gross'],['เงินได้พึงประเมิน','taxable'],['ภาษี','tax'],['ประกันสังคม','sso'],['กองทุนสำรองฯ','pvd'],['กสล.','ewf'],['กยศ.','slf'],['อายัด','garnish'],['หักอื่น',r=>r.loan+r.advance+r.otherDed],['จ่ายสุทธิ','net']];
       body.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>งวด</th>${F2.map(f=>`<th class="n">${f[0]}</th>`).join('')}<th class="n">เงินได้สะสม</th><th class="n">ภาษีสะสม</th></tr></thead>
        <tbody>${rs.map(({m,r})=>`<tr data-m="${m}"><td>${TH_M[m-1]}</td>${F2.map(([l,f])=>`<td class="n">${fz(typeof f==='function'?f(r):r[f])}</td>`).join('')}<td class="n">${fm(r.ytdIncome)}</td><td class="n">${fm(r.ytdTax)}</td></tr>`).join('')}</tbody>
        <tfoot><tr><td>รวม</td>${F2.map(([l,f])=>`<td class="n">${fm(T(rs.map(x=>x.r),f))}</td>`).join('')}<td class="n">${fm(o.last.ytdIncome)}</td><td class="n">${fm(o.last.ytdTax)}</td></tr></tfoot></table></div>
@@ -2079,6 +2136,12 @@ function profEdit(d){const p=d.p||{};const src=d.e||d.last||{};
    <div><label for="pn_lname">นามสกุล</label><input id="pn_lname" name="n_lname" value="${esc(nm0.lname||'')}"></div>
    <div><label for="pn_from">ชื่อใหม่มีผลตั้งแต่ (เว้นว่าง = แก้ทุกงวดย้อนหลัง)</label><input id="pn_from" name="n_from" class="bed" inputmode="numeric" placeholder="วว/ดด/ปปปป"></div>
    <div style="grid-column:1/-1;border-top:1px solid var(--line);margin:4px 0"></div>
+   <div style="grid-column:1/-1" class="note"><b>กองทุนสำรองเลี้ยงชีพ</b> — คนที่ไม่เป็นสมาชิกจะไม่ถูกหักกองทุน และต้องจ่าย กสล. ตั้งแต่ 1 ม.ค. 2570</div>
+   <div><label for="pv_mem">การเป็นสมาชิก</label><select id="pv_mem" name="pv_mem"><option value="Y" ${pvdMemOf(d.pid,src)==='Y'?'selected':''}>เป็นสมาชิก</option><option value="N" ${pvdMemOf(d.pid,src)==='N'?'selected':''}>ไม่เป็นสมาชิก</option></select></div>
+   <div><label for="pv_emp">ลูกจ้างสะสม (%)</label><input id="pv_emp" name="pv_emp" inputmode="decimal" value="${esc((p.pvdOpt||{}).emp??(num(src.pvdEmp)||''))}"></div>
+   <div><label for="pv_er">นายจ้างสมทบ (%)</label><input id="pv_er" name="pv_er" inputmode="decimal" value="${esc((p.pvdOpt||{}).er??(num(src.pvdEr)||''))}"></div>
+   <div><label for="pv_date">วันที่เป็นสมาชิก</label><input id="pv_date" name="pv_date" class="bed" inputmode="numeric" placeholder="วว/ดด/ปปปป" value="${esc(toBE(p.pvdMemDate||''))}"></div>
+   <div style="grid-column:1/-1;border-top:1px solid var(--line);margin:4px 0"></div>
    ${EMP_EDIT.map(([k,l,t])=>`<div><label for="pe_${k}">${l}</label><input id="pe_${k}" name="${k}" ${t==='d'?'class="bed" inputmode="numeric" placeholder="วว/ดด/ปปปป"':''} value="${esc(t==='d'?toBE(!blank(p[k])?p[k]:(src[k]??'')):(!blank(p[k])?p[k]:(src[k]??'')))}"></div>`).join('')}
    ${PROF_F.map(([k,l,t])=>`<div><label for="pp_${k}">${l}</label>${Array.isArray(t)?`<select id="pp_${k}" name="p_${k}">${t.map(o=>`<option ${String(p[k]||'')===o?'selected':''}>${o}</option>`).join('')}</select>`:`<input id="pp_${k}" name="p_${k}" ${t==='d'?'class="bed" inputmode="numeric" placeholder="วว/ดด/ปปปป"':''} value="${esc(t==='d'?toBE(p[k]):(p[k]??''))}">`}</div>`).join('')}
    <div style="grid-column:1/-1"><button class="pri" type="submit">${ICO('save')}บันทึก</button> <span class="note">${d.e?'การแก้วันเริ่มงาน/วันลาออกจะมีผลกับการคำนวณงวดปัจจุบัน':'พนักงานลาออกแล้ว — บันทึกเป็นข้อมูลประวัติ'}</span></div></form>`);
@@ -2088,6 +2151,8 @@ function profEdit(d){const p=d.p||{};const src=d.e||d.last||{};
      if(n.fname&&(n.prefix!==(nm0.prefix||'')||n.fname!==(nm0.fname||'')||n.lname!==(nm0.lname||''))){n.from=parseDate(String(fv.get('n_from')||'').trim())||'';n.old=fullName({prefix:nm0.prefix||'',fname:nm0.fname||'',lname:nm0.lname||''});n.at=new Date().toISOString().slice(0,10);
        P.names=[...(P.names||[]),n];applyNames()}}
     for(const [k,,t] of EMP_EDIT){let v=String(fv.get(k)??'').trim();if(t==='d')v=parseDate(v);if(d.e)d.e[k]=k==='acct'?fixAcct(d.e.bank,v):v;else P[k]=v}
+    {const mem=String(fv.get('pv_mem')||'');const was=pvdMemOf(d.pid,src);const ne=String(fv.get('pv_emp')||'').trim(),nr=String(fv.get('pv_er')||'').trim();
+     if(mem!==was||ne!==String((p.pvdOpt||{}).emp??(num(src.pvdEmp)||''))||nr!==String((p.pvdOpt||{}).er??(num(src.pvdEr)||'')))P.pvdOpt={mem,emp:ne,er:nr};const dd=parseDate(String(fv.get('pv_date')||'').trim());if(dd)P.pvdMemDate=dd;applyPvdOpt()}
     closeModal();if(d.e)recalcCurrent();else save();renderProf();toast('บันทึกประวัติแล้ว')})}
 function profPrint(pid,y){const {d,yr,lastY,S,A,sal}=profData(pid,y);const p=d.p||{};const src=d.e||d.last||{};const c=st.S.co;
   const row=(a,b)=>`<tr><th>${a}</th><td>${b||'-'}</td></tr>`;const ytd=lastY||{ytdIncome:0,ytdTax:0,ytdSso:0,ytdPvd:0};
@@ -2126,6 +2191,7 @@ function profAllSheets(y){const D=directory();const H=['รหัส','ชื่
       return {name:'รายการหักและสุทธิ',rows:[...coHead('รายการหักสะสมและเงินได้สุทธิรายบุคคล ปี '+(y+543)),['รหัส','ชื่อ-สกุล','รวมเงินได้',...DED_COLS.map(c=>c[1]),'รวมรายการหัก','เงินได้สุทธิ'],...dr,dt],cols:[10,26,15,...DED_COLS.map(()=>13),15,15],plain:[]}})()]}
 $('#pfList').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b)return;pfSel=b.dataset.pid;renderProf()});
 ['#pfQ','#pfFilter','#pfYear'].forEach(s=>$(s).addEventListener(s==='#pfQ'?'input':'change',renderProf));
+$('#pfPvdAll').addEventListener('click',()=>pvdBulk());
 $('#pfAllV').addEventListener('click',()=>viewRun(()=>saveFile(`ทะเบียนประวัติพนักงาน_${+$('#pfYear').value+543}.xlsx`,xbook(profAllSheets(+$('#pfYear').value)))));
 $('#pfAllX').addEventListener('click',()=>saveFile(`ทะเบียนประวัติพนักงาน_${+$('#pfYear').value+543}.xlsx`,xbook(profAllSheets(+$('#pfYear').value))));
 
@@ -2179,16 +2245,17 @@ $('#coDel').addEventListener('click',()=>{if(store.order.length<2)return;const i
 /* สรุปทุกบริษัท */
 function coSummary(y,m){syncActive();return store.order.map(id=>{const d=store.companies[id].data||{};const H=d.hist||{};const ks=Object.keys(H).filter(k=>+k.slice(0,4)===y&&(m==='Y'||+k.slice(5)===+m));const rows=ks.flatMap(k=>H[k].rows);
   const S=f=>R2(rows.reduce((a,r)=>a+(typeof f==='function'?f(r):(+r[f]||0)),0));const ppl=new Set(rows.map(r=>r.pid)).size;
-  return {name:coLabel(id),taxId:(d.S&&d.S.co.taxId)||'',n:ks.length,ppl,gross:S('gross'),taxable:S('taxable'),tax:S('tax'),sso:S(r=>r.sso+r.ssoEr),pvd:S(r=>r.pvd+r.pvdEr),ewf:S(r=>r.ewf+r.ewfEr),net:S('net'),cost:S(r=>r.gross+r.ssoEr+r.pvdEr+r.ewfEr)}})}
+  return {name:coLabel(id),taxId:(d.S&&d.S.co.taxId)||'',n:ks.length,ppl,gross:S('gross'),taxable:S('taxable'),tax:S('tax'),sso:S(r=>r.sso+r.ssoEr),pvd:S(r=>r.pvd+r.pvdEr),ewf:S(r=>r.ewf+r.ewfEr),net:S('net'),bonus:S(r=>(r.it&&r.it.bonus)||0),ssoEr:S('ssoEr'),pvdEr:S('pvdEr'),ewfEr:S('ewfEr'),cost:S(r=>r.gross+r.ssoEr+r.pvdEr+r.ewfEr)}})}
 function coSumSheets(y,m){const L=coSummary(y,m);const H=['บริษัท','เลขผู้เสียภาษี','จำนวนงวด','จำนวนพนักงาน','รวมเงินได้','เงินได้พึงประเมิน','ภาษีหัก ณ ที่จ่าย','ประกันสังคม (ลจ.+นจ.)','กองทุนสำรองฯ (ลจ.+นจ.)','กสล. (ลจ.+นจ.)','จ่ายสุทธิ','ค่าใช้จ่ายเงินเดือนรวม'];
   const rows=L.map(c=>[c.name,c.taxId,c.n,c.ppl,c.gross,c.taxable,c.tax,c.sso,c.pvd,c.ewf,c.net,c.cost]);const tot=['รวมทุกบริษัท','','','',...H.slice(4).map((_,i)=>R2(rows.reduce((a,r)=>a+r[i+4],0)))];tot[3]=rows.reduce((a,r)=>a+r[3],0);
-  return [{name:'สรุปทุกบริษัท',rows:[['สรุปเงินเดือนทุกบริษัท'],[m==='Y'?'ทั้งปี '+(y+543):'งวด '+TH_M[m-1]+' '+(y+543)],['พิมพ์ '+toBE(new Date().toISOString().slice(0,10))],[],H,...rows,tot],cols:[30,16,9,10,15,15,14,14,14,12,15,15],plain:[2,3]}]}
+  return [{name:'สรุปทุกบริษัท',rows:[['สรุปเงินเดือนทุกบริษัท'],[m==='Y'?'ทั้งปี '+(y+543):'งวด '+TH_M[m-1]+' '+(y+543)],['พิมพ์ '+toBE(new Date().toISOString().slice(0,10))],[],H,...rows,tot,[],['* ค่าใช้จ่ายเงินเดือนรวม = รวมเงินได้ทุกประเภท (เงินเดือน ค่าล่วงเวลา โบนัส สวัสดิการ ค่าชดเชย ฯลฯ) + ประกันสังคมส่วนนายจ้าง + กองทุนสำรองเลี้ยงชีพส่วนนายจ้าง + กองทุนสงเคราะห์ลูกจ้างส่วนนายจ้าง']],cols:[30,16,9,10,15,15,14,14,14,12,15,15],plain:[2,3]}]}
 $('#coSum').addEventListener('click',()=>{syncActive();const ys=[...new Set(store.order.flatMap(id=>Object.keys((store.companies[id].data||{}).hist||{}).map(k=>+k.slice(0,4))))].sort((a,b)=>b-a);
   if(!ys.length){toast('ยังไม่มีข้อมูลเงินเดือนในบริษัทใด');return}
   const draw=()=>{const y=+$('#csY').value,m=$('#csM').value;const L=coSummary(y,m);const T=f=>R2(L.reduce((a,c)=>a+c[f],0));
-    $('#csBody').innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>บริษัท</th><th class="n">งวด</th><th class="n">พนักงาน</th><th class="n">รวมเงินได้</th><th class="n">ภาษี</th><th class="n">ปกส. (ลจ.+นจ.)</th><th class="n">PVD (ลจ.+นจ.)</th><th class="n">จ่ายสุทธิ</th><th class="n">ค่าใช้จ่ายรวม</th></tr></thead>
+    $('#csBody').innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>บริษัท</th><th class="n">งวด</th><th class="n">พนักงาน</th><th class="n">รวมเงินได้</th><th class="n">ภาษี</th><th class="n">ปกส. (ลจ.+นจ.)</th><th class="n">PVD (ลจ.+นจ.)</th><th class="n">จ่ายสุทธิ</th><th class="n">ค่าใช้จ่ายรวม *</th></tr></thead>
      <tbody>${L.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="n">${c.n}</td><td class="n">${c.ppl}</td><td class="n">${fm(c.gross)}</td><td class="n">${fm(c.tax)}</td><td class="n">${fm(c.sso)}</td><td class="n">${fm(c.pvd)}</td><td class="n"><b>${fm(c.net)}</b></td><td class="n">${fm(c.cost)}</td></tr>`).join('')}</tbody>
-     <tfoot><tr><td>รวมทุกบริษัท</td><td></td><td class="n">${L.reduce((a,c)=>a+c.ppl,0)}</td><td class="n">${fm(T('gross'))}</td><td class="n">${fm(T('tax'))}</td><td class="n">${fm(T('sso'))}</td><td class="n">${fm(T('pvd'))}</td><td class="n">${fm(T('net'))}</td><td class="n">${fm(T('cost'))}</td></tr></tfoot></table></div>`};
+     <tfoot><tr><td>รวมทุกบริษัท</td><td></td><td class="n">${L.reduce((a,c)=>a+c.ppl,0)}</td><td class="n">${fm(T('gross'))}</td><td class="n">${fm(T('tax'))}</td><td class="n">${fm(T('sso'))}</td><td class="n">${fm(T('pvd'))}</td><td class="n">${fm(T('net'))}</td><td class="n">${fm(T('cost'))}</td></tr></tfoot></table></div>
+     <p class="note" style="margin-top:10px">* <b>ค่าใช้จ่ายรวม</b> = รวมเงินได้ทุกประเภท (${fm(T('gross'))}) + ประกันสังคมส่วนนายจ้าง (${fm(T('ssoEr'))}) + กองทุนสำรองเลี้ยงชีพส่วนนายจ้าง (${fm(T('pvdEr'))}) + กองทุนสงเคราะห์ลูกจ้างส่วนนายจ้าง (${fm(T('ewfEr'))}) — คือเงินที่บริษัทจ่ายจริงทั้งหมดสำหรับพนักงาน</p>`};
   openModal('สรุปทุกบริษัท',`<div class="row" style="margin-bottom:12px"><div><label for="csY">ปี</label><select id="csY">${ys.map(y=>`<option value="${y}">${y+543}</option>`).join('')}</select></div><div><label for="csM">งวด</label><select id="csM"><option value="Y">ทั้งปี</option>${TH_M.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('')}</select></div>
     <button class="pri" id="csV" style="align-self:flex-end">${ICO('eye')}ดู / พิมพ์</button><button id="csX" style="align-self:flex-end">${ICO('excel')}Excel</button></div><div id="csBody"></div>`,true);
   ['#csY','#csM'].forEach(s=>$(s).addEventListener('change',draw));draw();
